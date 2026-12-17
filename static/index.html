@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeatherScope</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">☀</span>
+        <div>
+          <h1>WeatherScope</h1>
+          <p class="subtitle">Weather lookup, date-range persistence, integrations &amp; export</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="unit-toggle" role="group" aria-label="Temperature Unit">
+          <button id="unit-c-btn" class="unit-btn active" data-unit="celsius" type="button">°C</button>
+          <button id="unit-f-btn" class="unit-btn" data-unit="fahrenheit" type="button">°F</button>
+        </div>
+        <a class="btn btn-ghost" href="/docs" target="_blank" rel="noopener noreferrer">API Docs ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <section class="panel lookup-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Current Weather &amp; Location Explorer</h2>
+          <p class="muted">Enter a City, Town, Zip/Postal Code, Landmark, or GPS Coordinates (<code>lat, lon</code>).</p>
+        </div>
+      </div>
+
+      <form id="weather-search-form" class="search-form">
+        <div class="search-input-wrap">
+          <input
+            id="location-input"
+            type="text"
+            placeholder="Try: Tokyo, 90210, Eiffel Tower, SW1A 1AA, or 40.7128, -74.0060"
+            value="Tokyo"
+            required
+          />
+          <button type="button" id="geo-btn" class="btn btn-ghost btn-sm" title="Use browser GPS">📍 My Location</button>
+        </div>
+        <label class="checkbox-inline">
+          <input type="checkbox" id="fuzzy-toggle" checked />
+          <span>Fuzzy match</span>
+        </label>
+        <button type="submit" class="btn btn-primary" id="search-btn">Get Weather</button>
+      </form>
+
+      <div class="quick-chips">
+        <span class="muted">Quick test:</span>
+        <button type="button" class="chip" data-query="London">London (City)</button>
+        <button type="button" class="chip" data-query="90210">90210 (ZIP)</button>
+        <button type="button" class="chip" data-query="Eiffel Tower">Eiffel Tower (Landmark)</button>
+        <button type="button" class="chip" data-query="40.7128, -74.0060">40.7128, -74.0060 (GPS)</button>
+        <button type="button" class="chip" data-query="Banff">Banff (Town)</button>
+      </div>
+
+      <div id="alternatives-bar" class="alternatives-bar hidden"></div>
+      <div id="weather-error" class="alert alert-error hidden"></div>
+
+      <div id="weather-result" class="weather-result hidden">
+        <div class="weather-hero-grid">
+          <div class="hero-card card">
+            <div class="hero-top">
+              <div>
+                <div class="badge-row">
+                  <span id="loc-type-badge" class="badge">city</span>
+                  <span id="loc-fuzzy-badge" class="badge badge-warn hidden">Fuzzy Match</span>
+                  <span id="loc-tz" class="muted"></span>
+                </div>
+                <h3 id="loc-name">—</h3>
+                <p id="loc-display" class="muted small"></p>
+              </div>
+              <div class="temp-display">
+                <span id="cur-icon" class="weather-emoji">☀</span>
+                <div>
+                  <div id="cur-temp" class="big-temp">--°</div>
+                  <div id="cur-condition" class="condition-label">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric"><span class="metric-label">Feels Like</span><strong id="m-feels">—</strong></div>
+              <div class="metric"><span class="metric-label">Humidity</span><strong id="m-humidity">—</strong></div>
+              <div class="metric"><span class="metric-label">Wind / Gusts</span><strong id="m-wind">—</strong></div>
+              <div class="metric"><span class="metric-label">Pressure</span><strong id="m-pressure">—</strong></div>
+              <div class="metric"><span class="metric-label">UV Index</span><strong id="m-uv">—</strong></div>
+              <div class="metric"><span class="metric-label">Cloud Cover</span><strong id="m-clouds">—</strong></div>
+              <div class="metric"><span class="metric-label">Sunrise / Sunset</span><strong id="m-sun">—</strong></div>
+              <div class="metric"><span class="metric-label">Air Quality (US AQI)</span><strong id="m-aqi">—</strong></div>
+            </div>
+
+            <div class="hero-footer">
+              <button type="button" id="prefill-crud-btn" class="btn btn-secondary btn-sm">
+                + Save Date Range for This Location
+              </button>
+            </div>
+          </div>
+
+          <div class="card forecast-card">
+            <h4>7-Day Outlook</h4>
+            <div id="forecast-list" class="forecast-list"></div>
+          </div>
+        </div>
+
+        <div class="integrations-grid">
+          <div class="card integration-card">
+            <div class="card-title-row">
+              <h4>🗺 Google Maps &amp; Location</h4>
+              <div class="link-row" id="maps-links"></div>
+            </div>
+            <iframe
+              id="gmap-frame"
+              class="map-frame"
+              title="Location Map"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+            ></iframe>
+          </div>
+
+          <div class="card integration-card">
+            <h4>🎬 YouTube Location Videos</h4>
+            <p id="yt-note" class="muted small"></p>
+            <div id="youtube-list" class="youtube-list"></div>
+          </div>
+
+          <div class="card integration-card">
+            <h4>📚 Wikipedia &amp; Nearby POIs</h4>
+            <div id="wiki-box" class="wiki-box"></div>
+          </div>
+
+          <div class="card integration-card">
+            <h4>🌍 Country &amp; Holidays</h4>
+            <div id="country-box" class="country-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel crud-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Saved Weather Records &amp; Export</h2>
+          <p class="muted">Store location and date-range temperatures in SQLite, edit/re-sync records, and export.</p>
+        </div>
+        <div class="export-bar">
+          <span class="muted small">Export All:</span>
+          <button type="button" class="btn btn-outline btn-xs export-all-btn" data-format="json">JSON</button>
+          <button type="button" class="btn btn-outline btn-xs export-all-btn" data-format="xml">XML</button>
+          <button type="button" class="btn btn-outline btn-xs export-all-btn" data-format="csv">CSV</button>
+          <button type="button" class="btn btn-outline btn-xs export-all-btn" data-format="pdf">PDF</button>
+          <button type="button" class="btn btn-outline btn-xs export-all-btn" data-format="markdown">Markdown</button>
+        </div>
+      </div>
+
+      <form id="create-record-form" class="card create-form">
+        <h3>Create Weather Date-Range Record</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="rec-location">Location *</label>
+            <input id="rec-location" type="text" placeholder="City, ZIP, Landmark, or lat, lon" required />
+          </div>
+          <div class="field">
+            <label for="rec-start">Start Date *</label>
+            <input id="rec-start" type="date" required />
+          </div>
+          <div class="field">
+            <label for="rec-end">End Date *</label>
+            <input id="rec-end" type="date" required />
+          </div>
+          <div class="field">
+            <label for="rec-unit">Unit</label>
+            <select id="rec-unit">
+              <option value="celsius">Celsius (°C)</option>
+              <option value="fahrenheit">Fahrenheit (°F)</option>
+            </select>
+          </div>
+          <div class="field field-wide">
+            <label for="rec-notes">Notes (optional)</label>
+            <input id="rec-notes" type="text" placeholder="e.g., Trip planning or climate comparison" maxlength="1000" />
+          </div>
+          <div class="field field-action">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="rec-fuzzy" checked />
+              <span>Allow fuzzy match</span>
+            </label>
+            <button type="submit" class="btn btn-primary" id="create-btn">Save to Database</button>
+          </div>
+        </div>
+        <div id="create-error" class="alert alert-error hidden"></div>
+      </form>
+
+      <div class="toolbar">
+        <input id="filter-search" type="search" placeholder="Search saved locations, countries, notes..." />
+        <select id="filter-type">
+          <option value="">All Location Types</option>
+          <option value="city">City</option>
+          <option value="town">Town</option>
+          <option value="postal_code">Postal Code</option>
+          <option value="landmark">Landmark</option>
+          <option value="coordinates">Coordinates</option>
+        </select>
+        <select id="filter-sort">
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="temp_high">Highest Avg Temp</option>
+          <option value="temp_low">Lowest Avg Temp</option>
+        </select>
+        <span id="records-count" class="muted small"></span>
+      </div>
+
+      <div id="records-list" class="records-list"></div>
+    </section>
+  </main>
+
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="detail-modal"></div>
+    <div class="modal-content card">
+      <div class="modal-header">
+        <h3 id="detail-title">Record Details</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="detail-modal">✕</button>
+      </div>
+      <div id="detail-body"></div>
+    </div>
+  </div>
+
+  <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="edit-modal"></div>
+    <div class="modal-content card">
+      <div class="modal-header">
+        <h3>Update Weather Record</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="edit-modal">✕</button>
+      </div>
+      <p class="muted small">
+        Updating location, dates, or unit automatically re-validates inputs and recalculates stored daily temperatures.
+      </p>
+      <form id="edit-record-form" class="edit-form">
+        <input type="hidden" id="edit-id" />
+        <div class="field">
+          <label for="edit-location">Location</label>
+          <input id="edit-location" type="text" required />
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="edit-start">Start Date</label>
+            <input id="edit-start" type="date" required />
+          </div>
+          <div class="field">
+            <label for="edit-end">End Date</label>
+            <input id="edit-end" type="date" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-unit">Temperature Unit</label>
+          <select id="edit-unit">
+            <option value="celsius">Celsius (°C)</option>
+            <option value="fahrenheit">Fahrenheit (°F)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-notes">Notes</label>
+          <textarea id="edit-notes" rows="3" maxlength="1000"></textarea>
+        </div>
+        <div id="edit-error" class="alert alert-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close="edit-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-edit-btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
